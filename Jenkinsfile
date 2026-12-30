@@ -1,34 +1,35 @@
-pipeline {
 
+pipeline {
     agent any
+
+    environment {
+        JAVA_IMAGE = 'java-app:latest'
+        NODE_IMAGE = 'node-app:latest'
+    }
 
     stages {
 
         stage('Checkout') {
             steps {
-                echo 'Checking out source code from GitHub'
+                echo 'Checking out source code'
                 checkout scm
             }
         }
 
-        stage('Build Java Application') {
+        stage('Build Java') {
             steps {
-                echo 'Building Java application using Maven and JDK 21'
-
                 sh '''
                     docker run --rm \
                     -v "$WORKSPACE/java-app:/workspace" \
                     -w /workspace \
                     maven:3.9-eclipse-temurin-21 \
-                    mvn clean install
+                    mvn clean package
                 '''
             }
         }
 
-        stage('Build Node Application') {
+        stage('Build Node') {
             steps {
-                echo 'Building Node.js application'
-
                 sh '''
                     docker run --rm \
                     -v "$WORKSPACE/node-app:/workspace" \
@@ -39,18 +40,64 @@ pipeline {
             }
         }
 
+        stage('Build Docker Images') {
+            steps {
+                sh '''
+                    docker build -t $JAVA_IMAGE java-app
+                    docker build -t $NODE_IMAGE node-app
+                '''
+            }
+        }
+
+        stage('Deploy Java') {
+            steps {
+                sh '''
+                    docker rm -f java-container || true
+
+                    docker run -d \
+                    --name java-container \
+                    --restart unless-stopped \
+                    -p 8082:8082 \
+                    $JAVA_IMAGE
+                '''
+            }
+        }
+
+        stage('Deploy Node') {
+            steps {
+                sh '''
+                    docker rm -f node-container || true
+
+                    docker run -d \
+                    --name node-container \
+                    --restart unless-stopped \
+                    -p 3000:3000 \
+                    $NODE_IMAGE
+                '''
+            }
+        }
+
+        stage('Verify Deployment') {
+            steps {
+                sh '''
+                    sleep 5
+
+                    curl --fail http://localhost:8082/
+                    curl --fail http://localhost:3000/
+                '''
+            }
+        }
     }
 
     post {
-
         success {
-            echo 'Both Java and Node.js applications built successfully!'
+            echo 'CI/CD completed successfully!'
+            echo 'Java and Node.js applications deployed.'
         }
 
         failure {
-            echo 'Build failed. Please check the Jenkins console output.'
+            echo 'Pipeline failed. Check Jenkins Console Output.'
         }
-
     }
-
 }
+
