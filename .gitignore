@@ -1,0 +1,17 @@
+# Java
+java-app/target/
+*.class
+
+# Node
+node-app/node_modules/
+
+# Logs
+*.log
+
+# IDE
+.idea/
+.vscode/
+
+# Secrets
+.env
+*.pem
